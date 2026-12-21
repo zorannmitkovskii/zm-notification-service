@@ -70,4 +70,26 @@ class TemplateRendererTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("NOPE");
     }
+
+    @Test
+    void codeEmails_followTheLanguageTheyWereAskedIn() {
+        RenderedEmail mk = renderer.render("EMAIL_VERIFICATION", "event-app", Map.of("code", "111111", "lang", "mk"));
+        assertThat(mk.subject()).isEqualTo("Вашиот код за потврда за Ivy Events");
+        assertThat(mk.htmlBody()).contains("111111", "Кодот важи 10 минути");
+
+        RenderedEmail sq = renderer.render("PASSWORD_RESET", "event-app", Map.of("code", "222222", "lang", "sq"));
+        assertThat(sq.subject()).isEqualTo("Rivendosni fjalëkalimin për Ivy Events");
+        assertThat(sq.htmlBody()).contains("222222");
+
+        RenderedEmail reset = renderer.render("PASSWORD_RESET", "event-app", Map.of("code", "333333", "lang", "mk"));
+        assertThat(reset.subject()).isEqualTo("Нова лозинка за Ivy Events");
+    }
+
+    @Test
+    void codeEmails_withNoOrUnknownLanguage_stayEnglish() {
+        assertThat(renderer.render("EMAIL_VERIFICATION", "event-app", Map.of("code", "1")).subject())
+                .isEqualTo("Your Ivy Events verification code");
+        assertThat(renderer.render("PASSWORD_RESET", "event-app", Map.of("code", "1", "lang", "de")).subject())
+                .isEqualTo("Reset your Ivy Events password");
+    }
 }
