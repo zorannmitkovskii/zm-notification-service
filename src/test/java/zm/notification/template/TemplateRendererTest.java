@@ -44,6 +44,36 @@ class TemplateRendererTest {
     }
 
     @Test
+    void passwordChanged_isWrittenInThreeLanguages() {
+        assertThat(renderer.render("PASSWORD_CHANGED", "event-app", Map.of("lang", "mk")).subject())
+                .isEqualTo("Лозинката за Ivy Events е променета");
+        assertThat(renderer.render("PASSWORD_CHANGED", "event-app", Map.of("lang", "sq")).subject())
+                .isEqualTo("Fjalëkalimi për Ivy Events u ndryshua");
+        assertThat(renderer.render("PASSWORD_CHANGED", "event-app", Map.of()).subject())
+                .isEqualTo("Your Ivy Events password was changed");
+    }
+
+    @Test
+    void rsvpReminder_isInTheGuestsLanguage_withTheirLink() {
+        RenderedEmail r = renderer.render("RSVP_REMINDER", "event-app", Map.of(
+                "guestName", "Ана <b>", "eventName", "Свадба", "rsvpDeadline", "2026-09-01T18:00",
+                "locale", "mk", "link", "https://ivy.example/mk/invitations/x?eventId=1&g=abc"));
+
+        assertThat(r.subject()).isEqualTo("Ќе дојдете ли? Свадба");
+        assertThat(r.htmlBody()).contains("Ана &lt;b&gt;").contains("01.09.2026")
+                .contains("href=\"https://ivy.example/mk/invitations/x?eventId=1&amp;g=abc\"");
+    }
+
+    @Test
+    void rsvpReminder_withoutDeadlineOrLink_leavesThemOut() {
+        RenderedEmail r = renderer.render("RSVP_REMINDER", "event-app", Map.of(
+                "guestName", "Ana", "eventName", "Wedding", "rsvpDeadline", "null",
+                "locale", "en", "link", "javascript:alert(1)"));
+
+        assertThat(r.htmlBody()).doesNotContain("null").doesNotContain("href").doesNotContain("Please answer by");
+    }
+
+    @Test
     void unknownRealm_usesRealmNameAsBrand() {
         RenderedEmail r = renderer.render("EMAIL_VERIFICATION", "presmetko-app", Map.of("code", "1"));
 

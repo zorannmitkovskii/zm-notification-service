@@ -2,6 +2,9 @@ package zm.notification.template;
 
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 
 /**
@@ -17,6 +20,9 @@ import java.util.Map;
 @Component
 public class TemplateRenderer {
 
+    private static final int ISO_DATE_LENGTH = 10;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     public RenderedEmail render(String template, String realm, Map<String, Object> params) {
         String brand = brandFor(realm);
         return switch (template) {
@@ -26,6 +32,8 @@ public class TemplateRenderer {
             case "RAW" -> new RenderedEmail(str(params, "subject"), str(params, "html"));
             case "EMAIL_VERIFICATION" -> verification(brand, str(params, "code"), Lang.of(params));
             case "PASSWORD_RESET" -> passwordReset(brand, str(params, "code"), Lang.of(params));
+            case "PASSWORD_CHANGED" -> passwordChanged(brand, Lang.of(params));
+            case "RSVP_REMINDER" -> rsvpReminder(params);
             case "TEMP_PASSWORD" -> new RenderedEmail(
                     "Your " + brand + " account",
                     wrap("<p>Your account has been created. Use this temporary password to log in:</p>"
@@ -87,6 +95,78 @@ public class TemplateRenderer {
         };
     }
 
+    /** Says it happened and what to do if it was not them. Never the password. */
+    private static RenderedEmail passwordChanged(String brand, Lang lang) {
+        return switch (lang) {
+            case MK -> new RenderedEmail(
+                    "Лозинката за " + brand + " е променета",
+                    wrap("<p>Лозинката на вашата сметка штотуку е променета.</p>"
+                            + "<p>Ако не ја променивте вие, веднаш изберете „Заборавена лозинка“ на страницата за "
+                            + "најава и поставете нова.</p>"));
+            case SQ -> new RenderedEmail(
+                    "Fjalëkalimi për " + brand + " u ndryshua",
+                    wrap("<p>Fjalëkalimi i llogarisë suaj sapo u ndryshua.</p>"
+                            + "<p>Nëse nuk e keni ndryshuar ju, zgjidhni menjëherë „Keni harruar fjalëkalimin?“ te "
+                            + "faqja e hyrjes dhe vendosni një të ri.</p>"));
+            case EN -> new RenderedEmail(
+                    "Your " + brand + " password was changed",
+                    wrap("<p>The password of your account was just changed.</p>"
+                            + "<p>If this was not you, choose “Forgot password” on the sign-in page right away and "
+                            + "set a new one.</p>"));
+        };
+    }
+
+    /**
+     * "You have not answered yet", with the guest's own link. The language is
+     * the guest's ({@code locale}); the couple's names come from the event.
+     */
+    private static RenderedEmail rsvpReminder(Map<String, Object> params) {
+        String event = str(params, "eventName");
+        String name = escape(str(params, "guestName"));
+        String deadline = day(params, "rsvpDeadline");
+        String link = webLink(params);
+        return switch (Lang.of(Map.of("lang", String.valueOf(params.get("locale"))))) {
+            case MK -> new RenderedEmail(
+                    "Ќе дојдете ли? " + event,
+                    wrap("<p>Здраво " + name + ",</p><p>Сè уште го чекаме вашиот одговор за „"
+                            + escape(event) + "“.</p>"
+                            + (deadline == null ? "" : "<p>Ве молиме одговорете до " + deadline + ".</p>")
+                            + button(link, "Одговори на поканата")));
+            case SQ -> new RenderedEmail(
+                    "A do të vini? " + event,
+                    wrap("<p>Përshëndetje " + name + ",</p><p>Ende presim përgjigjen tuaj për „"
+                            + escape(event) + "“.</p>"
+                            + (deadline == null ? "" : "<p>Ju lutemi përgjigjuni deri më " + deadline + ".</p>")
+                            + button(link, "Përgjigju ftesës")));
+            case EN -> new RenderedEmail(
+                    "Will you be there? " + event,
+                    wrap("<p>Hello " + name + ",</p><p>We are still waiting for your answer for “"
+                            + escape(event) + "”.</p>"
+                            + (deadline == null ? "" : "<p>Please answer by " + deadline + ".</p>")
+                            + button(link, "Answer the invitation")));
+        };
+    }
+
+    /** 12.09.2026 from an ISO date or date-time; null when there is none. */
+    private static String day(Map<String, Object> params, String key) {
+        String value = String.valueOf(params.get(key));
+        if (value.length() < ISO_DATE_LENGTH) return null;
+        try {
+            return LocalDate.parse(value.substring(0, ISO_DATE_LENGTH)).format(DAY);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static String webLink(Map<String, Object> params) {
+        String link = String.valueOf(params.get("link"));
+        return link.startsWith("https://") || link.startsWith("http://") ? link : null;
+    }
+
+    private static String button(String link, String label) {
+        return link == null ? "" : "<p><a href=\"" + escape(link) + "\">" + label + "</a></p>";
+    }
+
     private static String brandFor(String realm) {
         if (realm == null) return "ZM";
         return switch (realm) {
@@ -111,6 +191,6 @@ public class TemplateRenderer {
     }
 
     private static String escape(String s) {
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 }
