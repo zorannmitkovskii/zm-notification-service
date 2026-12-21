@@ -50,6 +50,13 @@ jobs:
             echo "🔧 Ensure ivy-net network exists"
             docker network inspect ivy-net >/dev/null 2>&1 || docker network create ivy-net
 
+            # The image carries no mail key. Checked before the running container is
+            # touched: without it sign-up codes would stop going out.
+            grep -q '^ZEPTO_TOKEN=.' /opt/ivy-events/env/notification.env || {
+              echo "ZEPTO_TOKEN is missing in /opt/ivy-events/env/notification.env, nothing was changed"
+              exit 1
+            }
+
             echo "⬇️ Pull image"
             docker pull zmtechlabs/zm-notification-service:${{ github.sha }}
 
@@ -60,7 +67,7 @@ jobs:
             echo "🚀 Start notification service (prod)"
             # KAFKA_BOOTSTRAP is the zm-kafka container on ivy-net (its advertised
             # listener, see zm-local-setup/docker-compose.droplet.yml).
-            # notification.env holds the real ZEPTO_TOKEN (overrides the baked default).
+            # notification.env holds the real ZEPTO_TOKEN (the image has none).
             docker run -d \
               --name zm-notification-service \
               --network ivy-net \
