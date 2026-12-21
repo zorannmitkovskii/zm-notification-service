@@ -30,8 +30,9 @@ notification:
   email:
     zepto:
       # Single owner of the ZeptoMail secret now (was duplicated in ivy-be + IAM).
-      # Baked default so it works out of the box; override via env in prod.
-      token: ${ZEPTO_TOKEN:Zoho-enczapikey yA6KbHsLuguiy2IGSBFsh5eJpYk3/qo8iSqwtC7gKMwnLtLli6E50EI+K4HoITaMj4WEs61RbNkRcYCx69wNepVnYYJZLJTGTuv4P2uV48xh8ciEYNYvgZWpC7MQE6VMeB8hDC05T/YnWA==}
+      # From the environment only, never a default here: this repository is public.
+      # Without it no mail goes out and every send fails with a clear message.
+      token: ${ZEPTO_TOKEN:}
       from-address: ${ZEPTO_FROM_ADDRESS:noreply@ivyevents.mk}
       from-name: ${ZEPTO_FROM_NAME:Ivy Events}
       base-url: ${ZEPTO_BASE_URL:https://api.zeptomail.eu}
